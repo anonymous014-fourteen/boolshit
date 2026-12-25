@@ -19,11 +19,18 @@ sio = socketio.AsyncClient(
 
 discord_session = None
 
+def resolve(msg):
+    text = msg.get("message", "")
+
+    for placeholder, replacement in msg.get("tpl", {}).items():
+        text = text.replace(placeholder, replacement)
+
+    return text
 
 async def send_to_discord(msg):
     sender = msg.get("senderName", "?")
     level = msg.get("lv", "?")
-    message = msg.get("message", "")
+    message = resolve(msg)
 
     embed = {
         "title": f"{sender} (lv {level})",
