@@ -1,0 +1,130 @@
+import asyncio
+import socketio
+import aiohttp
+import os
+
+from datetime import datetime, timezone
+
+TOKEN = os.environ["GAME_TOKEN"]
+WEBHOOK_URL = os.environ["DISCORD_WEBHOOK"]
+CLAN_ID = "r8zY7_"
+
+seen_messages = set()
+
+sio = socketio.AsyncClient(
+    reconnection=True,
+    logger=False,
+    engineio_logger=False
+)
+
+discord_session = None
+
+
+async def send_to_discord(msg):
+    sender = msg.get("senderName", "?")
+    level = msg.get("lv", "?")
+    message = msg.get("message", "")
+
+    embed = {
+        "title": f"{sender} (lv {level})",
+        "description": message,
+        "footer": {
+            "text": "PKO Gang Chat"
+        },
+        "timestamp": datetime.now(
+            timezone.utc
+        ).isoformat()
+    }
+
+    payload = {
+        "embeds": [embed],
+        "allowed_mentions": {
+            "parse": []
+        }
+    }
+
+    async with discord_session.post(
+        WEBHOOK_URL,
+        json=payload
+    ) as response:
+
+        if response.status not in (200, 204):
+            print(
+                "Discord error:",
+                response.status,
+                await response.text()
+            )
+
+
+@sio.on(f"m{CLAN_ID}")
+async def clan_message(data):
+    msg = data.get("msg", data)
+    message_id = msg.get("id")
+
+    # Ignore duplicate messages
+    if message_id and message_id in seen_messages:
+        return
+
+    if message_id:
+        seen_messages.add(message_id)
+
+    print(
+        f'{msg.get("senderName", "?")}: '
+        f'{msg.get("message", "")}',
+        flush=True
+    )
+
+    try:
+        await send_to_discord(msg)
+    except Exception as e:
+        print("Discord sending error:", repr(e))
+
+
+@sio.event
+async def connect():
+    print("Connected:", sio.connected)
+
+
+@sio.event
+async def connect_error(data):
+    print("Connection error:", data)
+
+
+@sio.event
+async def disconnect():
+    print("Disconnected from server")
+
+
+async def main():
+    global discord_session
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            discord_session = session
+
+            await sio.connect(
+                "https://prod.cybercodeonline.link",
+                auth={"idToken": TOKEN}
+            )
+
+            print("Initializing clan listener...")
+
+            await sio.call(
+                "/c/l",
+                {"t": TOKEN, "c": CLAN_ID},
+                timeout=15
+            )
+
+            print("Listening for new clan messages...")
+
+            await sio.wait()
+
+    except Exception as e:
+        print("Listener error:", repr(e))
+
+    finally:
+        if sio.connected:
+            await sio.disconnect()
+
+
+asyncio.run(main())
