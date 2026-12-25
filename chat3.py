@@ -23,7 +23,7 @@ def resolve(msg):
     text = msg.get("message", "")
 
     for placeholder, replacement in msg.get("tpl", {}).items():
-        text = text.replace(placeholder, replacement)
+        text = text.replace(placeholder, (replacement.replace("$!{replyToPlayer:","@")).removesuffix('}'))
 
     return text
 
