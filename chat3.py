@@ -3,8 +3,6 @@ import socketio
 import aiohttp
 import os
 from aiohttp import web
-port = int(os.environ.get("PORT", 10000))
-site = web.TCPSite(runner, "0.0.0.0", port)
 from datetime import datetime, timezone
 
 TOKEN = os.environ["GAME_TOKEN"]
