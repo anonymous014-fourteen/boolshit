@@ -3,9 +3,7 @@ import socketio
 import aiohttp
 import os
 port = int(os.environ.get("PORT", 10000))
-
-site = web.TCPSite(runner, "0.0.0.0", port)
-await site.start()
+site = aiohttp.web.TCPSite(runner, "0.0.0.0", port)
 from datetime import datetime, timezone
 
 TOKEN = os.environ["GAME_TOKEN"]
@@ -22,19 +20,34 @@ sio = socketio.AsyncClient(
 
 discord_session = None
 
+async def health(request):
+    return aiohttp.web.Response(
+        text="Clan listener alive!",
+        status=200
+    )
+
+async def start_health_server():
+    app = aiohttp.web.Application()
+    app.router.add_get("/", health)
+    app.router.add_get("/health", health)
+    runner = aiohttp.web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 10000))
+    site = aiohttp.web.TCPSite(runner,"0.0.0.0",port)
+    await site.start()
+    print(f"Health server running on port {port}")
+    return runner
+
 def resolve(msg):
     text = msg.get("message", "")
-
     for placeholder, replacement in msg.get("tpl", {}).items():
         text = text.replace(placeholder, (replacement.replace("$!{replyToPlayer:","@")).removesuffix('}'))
-
     return text
 
 async def send_to_discord(msg):
     sender = msg.get("senderName", "?")
     level = msg.get("lv", "?")
     message = resolve(msg)
-
     embed = {
         "title": f"{sender} (lv {level})",
         "description": message,
@@ -107,7 +120,7 @@ async def disconnect():
 
 async def main():
     global discord_session
-
+    await start_health_server()
     try:
         async with aiohttp.ClientSession() as session:
             discord_session = session
