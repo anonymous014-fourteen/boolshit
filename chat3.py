@@ -2,8 +2,9 @@ import asyncio
 import socketio
 import aiohttp
 import os
+from aiohttp import web
 port = int(os.environ.get("PORT", 10000))
-site = aiohttp.web.TCPSite(runner, "0.0.0.0", port)
+site = web.TCPSite(runner, "0.0.0.0", port)
 from datetime import datetime, timezone
 
 TOKEN = os.environ["GAME_TOKEN"]
@@ -21,19 +22,16 @@ sio = socketio.AsyncClient(
 discord_session = None
 
 async def health(request):
-    return aiohttp.web.Response(
-        text="Clan listener alive!",
-        status=200
-    )
+    return web.Response(text="Clan listener alive!",status=200)
 
 async def start_health_server():
-    app = aiohttp.web.Application()
+    app = web.Application()
     app.router.add_get("/", health)
     app.router.add_get("/health", health)
-    runner = aiohttp.web.AppRunner(app)
+    runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", 10000))
-    site = aiohttp.web.TCPSite(runner,"0.0.0.0",port)
+    site = web.TCPSite(runner,"0.0.0.0",port)
     await site.start()
     print(f"Health server running on port {port}")
     return runner
